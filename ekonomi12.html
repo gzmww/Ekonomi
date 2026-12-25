@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ekonomi</title>
+<meta name="claude:search" content="Kişisel ekonomi takip sayfası. Altın, gümüş, borçlar, gelir, aylık harcama, sabit giderler ve serbest notları tek ekranda gösterir. Rakamlar tarayıcıda saklanır.">
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+:root {
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  --paper: #f7f3ea; --ink: #2b2b2b; --muted: #8a8478;
+  --line: #d9d2c3; --accent: #e0803c; --card: #fffdf7;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #1f1d1a; --ink: #ece7dc; --muted: #9a9385;
+    --line: #3d3a34; --accent: #f0a060; --card: #2a2722;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #1f1d1a; --ink: #ece7dc; --muted: #9a9385;
+  --line: #3d3a34; --accent: #f0a060; --card: #2a2722;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font-family: "Patrick Hand", "Segoe Print", cursive, sans-serif;
+  font-size: 14px; padding: 6px 8px 20px;
+}
+h2 { font-size: 15px; margin: 8px 0 4px; font-weight: normal; color: var(--accent); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+.dotted {
+  background-color: var(--card);
+  background-image: radial-gradient(var(--line) 1.1px, transparent 1.3px);
+  background-size: 14px 14px;
+}
+.row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.row:last-child { border-bottom: none; }
+.row .name { flex: 1; min-width: 0; font-size: 13px; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.row input { width: 56px; text-align: right; background: transparent; border: none; border-bottom: 1px dashed var(--line); color: var(--ink); font-family: inherit; font-size: 13px; outline: none; padding: 1px; }
+.varlik .name input { width: 40px; text-align: center; }
+.varlik .unit { font-size: 12px; }
+#gumusTL { color: var(--accent); width: 70px; }
+.tl { font-size: 13px; color: var(--accent); white-space: nowrap; }
+.sum { display: flex; justify-content: space-between; padding: 3px 0 0; color: var(--accent); font-size: 14px; }
+.sub { border-top: 1px solid var(--line); padding-top: 3px; margin-top: 2px; }
+.group { margin-bottom: 6px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: start; }
+.notes textarea {
+  width: 100%; min-height: 120px; background: transparent; border: none; color: var(--ink);
+  font-family: inherit; font-size: 14px; line-height: 1.6; resize: vertical; outline: none;
+}
+.status { color: var(--muted); font-size: 11px; margin-top: 4px; text-align: right; }
+</style>
+</head>
+<body>
+
+<div class="grid2">
+  <div>
+    <h2>Varlıklar</h2>
+    <div class="card dotted">
+      <div class="row varlik"><span class="name"><input id="gram" type="number" inputmode="decimal"><span class="unit">gr altın</span></span><span class="tl" id="altinTL">0 TL</span></div>
+      <div class="row varlik"><span class="name"><input id="gumus" type="number" inputmode="decimal"><span class="unit">gr gümüş</span></span><input id="gumusTL" type="number" inputmode="decimal"></div>
+    </div>
+    <h2>Gelir</h2>
+    <div class="card dotted">
+      <div class="row"><span class="name">İş geliri</span><input id="is" type="number" inputmode="decimal"></div>
+      <div class="row"><span class="name">Kira</span><input id="kira" type="number" inputmode="decimal"></div>
+      <div class="sum"><span>Toplam gelir</span><span id="gelir">0 TL</span></div>
+    </div>
+    <h2>Aylık harcama</h2>
+    <div class="card dotted" id="harcama"></div>
+    <h2>Notlar</h2>
+    <div class="card dotted notes">
+      <textarea id="notlar" placeholder="Buraya istediğini yaz..."></textarea>
+    </div>
+  </div>
+  <div>
+    <h2>Borçlar</h2>
+    <div class="card dotted">
+      <div class="row"><span class="name">Akbank</span><input id="akbank" type="number" inputmode="decimal"></div>
+      <div class="row"><span class="name">Destek hesap</span><input id="destek" type="number" inputmode="decimal"></div>
+      <div class="sum"><span>Toplam borç</span><span id="borc">0 TL</span></div>
+    </div>
+    <h2>Sabit giderler</h2>
+    <div class="card dotted" id="giderler"></div>
+  </div>
+</div>
+
+<div class="status" id="status"></div>
+
+<script>
+const GRAM_ALTIN_TL = 6170;
+
+const DEFAULT = {
+  gram: 20, gumus: 200, gumusTL: 35000,
+  akbank: 80000, destek: 74000, is: 12000, kira: 22000,
+  notlar: "6500 1.hafta  21 aralık\n1200 diğer\n800 mm\n500 dışarı -500 gzm\n4000 market",
+  gruplar: [
+    { kalemler: [["Su", 500], ["Elektrik", 750], ["Doğalgaz", 2000], ["Aidat", 500]] },
+    { kalemler: [["Ev interneti", 750], ["T. Telekom", 303], ["Vodafone", 507], ["Vodafone mobil", 1510], ["Adobe", 850]] },
+    { kalemler: [["Apple", 103], ["CapCut", 412], ["Spotify", 164], ["YouTube", 220]] }
+  ],
+  harcama: [["Market", 8000], ["Pazar", 4000], ["Ufak nakit", 6000]]
+};
+
+let s;
+try { s = JSON.parse(localStorage.getItem("ekonomi12") || "null"); } catch (e) { s = null; }
+if (!s) s = JSON.parse(JSON.stringify(DEFAULT));
+if (s.notlar === undefined) s.notlar = "";
+
+const fmt = n => Math.round(n || 0).toLocaleString("tr-TR") + " TL";
+
+function save() {
+  const st = document.getElementById("status");
+  try { localStorage.setItem("ekonomi12", JSON.stringify(s)); st.textContent = "Kaydedildi"; }
+  catch (e) { st.textContent = "Bu tarayıcıda kayıt yapılamıyor."; }
+}
+
+function bind() {
+  ["gram", "gumus", "gumusTL", "akbank", "destek", "is", "kira"].forEach(id => {
+    const el = document.getElementById(id);
+    el.value = s[id];
+    el.addEventListener("input", () => { s[id] = parseFloat(el.value) || 0; save(); totals(); });
+  });
+  const n = document.getElementById("notlar");
+  n.value = s.notlar;
+  n.addEventListener("input", () => { s.notlar = n.value; save(); });
+}
+
+function kalemRow(name, value, onChange) {
+  const row = document.createElement("div"); row.className = "row";
+  const n = document.createElement("span"); n.className = "name"; n.textContent = name;
+  const inp = document.createElement("input"); inp.type = "number"; inp.inputMode = "decimal"; inp.value = value;
+  inp.addEventListener("input", () => { onChange(parseFloat(inp.value) || 0); save(); totals(); });
+  row.append(n, inp);
+  return row;
+}
+
+function renderGiderler() {
+  const box = document.getElementById("giderler");
+  box.innerHTML = "";
+  s.gruplar.forEach((g, gi) => {
+    const wrap = document.createElement("div"); wrap.className = "group";
+    g.kalemler.forEach((k, ki) => {
+      wrap.appendChild(kalemRow(k[0], k[1], v => { s.gruplar[gi].kalemler[ki][1] = v; }));
+    });
+    const sub = document.createElement("div"); sub.className = "sum sub"; sub.dataset.g = gi;
+    wrap.appendChild(sub);
+    box.appendChild(wrap);
+  });
+  const all = document.createElement("div"); all.className = "sum sub"; all.id = "giderToplam";
+  box.appendChild(all);
+  const aralik = document.createElement("div"); aralik.className = "sum"; aralik.id = "aralik";
+  box.appendChild(aralik);
+}
+
+function renderHarcama() {
+  const box = document.getElementById("harcama");
+  box.innerHTML = "";
+  s.harcama.forEach((h, i) => {
+    box.appendChild(kalemRow(h[0], h[1], v => { s.harcama[i][1] = v; }));
+  });
+  const t = document.createElement("div"); t.className = "sum sub"; t.id = "harcamaToplam";
+  box.appendChild(t);
+}
+
+function totals() {
+  document.getElementById("altinTL").textContent = fmt(s.gram * GRAM_ALTIN_TL);
+  document.getElementById("borc").textContent = fmt(s.akbank + s.destek);
+  document.getElementById("gelir").textContent = fmt(s.is + s.kira);
+
+  document.querySelectorAll(".sub[data-g]").forEach(el => {
+    const g = s.gruplar[parseInt(el.dataset.g, 10)];
+    const t = g.kalemler.reduce((a, k) => a + (k[1] || 0), 0);
+    el.innerHTML = `<span>Ara toplam</span><span>${fmt(t)}</span>`;
+  });
+  const genel = s.gruplar.reduce((t, g) => t + g.kalemler.reduce((a, k) => a + (k[1] || 0), 0), 0);
+  document.getElementById("giderToplam").innerHTML = `<span>Toplam</span><span>${fmt(genel)}</span>`;
+  document.getElementById("aralik").innerHTML = `<span>7.000 – ${fmt(genel)}</span>`;
+
+  const harc = s.harcama.reduce((t, h) => t + (h[1] || 0), 0);
+  document.getElementById("harcamaToplam").innerHTML = `<span>Toplam harcama</span><span>${fmt(harc)}</span>`;
+}
+
+bind();
+renderGiderler();
+renderHarcama();
+totals();
+</script>
+</body>
+</html>
